@@ -1,0 +1,26 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']})
+ try{
+ const p=await browser.newPage({viewport:{width:1280,height:800}})
+ p.setDefaultTimeout(20000)
+ p.on('pageerror',e=>console.error(e.message))
+ await p.goto('http://127.0.0.1:8765')
+ const click=t=>p.getByText(t,{exact:true}).first().click()
+ await p.getByTitle('Horarios').dispatchEvent('click')
+ await p.getByLabel('Curso y tema').fill('Mateco 3 · Estabilidad')
+ await p.locator('input[type=date]').fill('2027-01-31')
+ await click('Agendar sesión')
+ await p.locator('.tutor canvas').waitFor()
+ await p.getByLabel('Curso y tema').fill('Cruce')
+ await click('Agendar sesión')
+ await p.getByText('Ya tienes una sesión en ese horario.').waitFor()
+ await p.reload();await p.getByTitle('Horarios').dispatchEvent('click')
+ const [d]=await Promise.all([p.waitForEvent('download'),click('Exportar .ics')])
+ assert.match(require('fs').readFileSync(await d.path(),'utf8'),/DTSTART:20270131T180000/)
+ await click('Completar');await click('Preparar repaso')
+ const q=await p.getByLabel('Mensaje',{exact:true}).inputValue()
+ assert.match(q,/Estabilidad/);assert.match(q,/1 de febrero/)
+ console.log('OK calendario, GLB, cruce, persistencia, ICS y borrador')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})
